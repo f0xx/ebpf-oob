@@ -1,0 +1,20 @@
+[package]
+name = "ebpf-oobctl"
+description = "ebpf-oob control client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ebpf-oobctl"
+path = "src/main.rs"
+
+[dependencies]
+ebpf-oob-core = { path = "../../core" }
+ebpf-oob-proto = { path = "../../proto" }
+socket2 = { version = "0.5", features = ["all"] }
+
+[lints]
+workspace = true

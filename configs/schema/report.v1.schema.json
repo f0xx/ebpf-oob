@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ebpf-oob.local/report.v1.schema.json",
+  "title": "ebpf-oob advisory report schema 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "id", "report_kind", "source", "class", "summary",
+    "application", "evidence", "steps_to_reproduce", "core_action",
+    "suggested_containment", "cve_id"
+  ],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "report_kind": { "enum": ["case_note", "advisory"] },
+    "source": { "enum": ["rule", "model", "plugin"] },
+    "class": {
+      "enum": [
+        "suspicious", "malware", "destabilizing", "remote_root",
+        "suspicious_shell", "resource_abuse", "other"
+      ]
+    },
+    "other_label": { "type": "string" },
+    "summary": { "type": "string", "minLength": 1 },
+    "impact": { "type": "string" },
+    "application": { "type": "string", "minLength": 1 },
+    "runtime": { "type": "string" },
+    "node_id": { "type": "string" },
+    "observed_at": { "type": "string" },
+    "memory_note": { "type": "string" },
+    "registers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "hex"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "hex": { "type": "string", "pattern": "^[0-9a-fA-F]+$" }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "pid"],
+        "properties": {
+          "kind": { "type": "string" },
+          "pid": { "type": "integer", "minimum": 1 },
+          "comm": { "type": "string" },
+          "exe": { "type": "string" }
+        }
+      }
+    },
+    "steps_to_reproduce": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "detail"],
+        "properties": {
+          "action": { "enum": ["replay", "describe"] },
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "core_action": { "type": "string", "minLength": 1 },
+    "suggested_containment": { "type": "string" },
+    "cve_id": { "type": ["string", "null"] }
+  }
+}

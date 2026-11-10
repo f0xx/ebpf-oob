@@ -1,0 +1,17 @@
+[package]
+name = "ebpf-oob-proto"
+description = "Control-plane protobuf for ebpf-oob"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+prost = "0.13"
+
+[build-dependencies]
+prost-build = "0.13"
+
+[lints]
+workspace = true

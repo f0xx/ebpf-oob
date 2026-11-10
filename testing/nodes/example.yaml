@@ -1,0 +1,20 @@
+# Example inventory
+
+The committed file is a shape, not a fleet. SPEC-016 requires the harness to refuse this path.
+Real hosts, keys, and tokens stay outside the work tree.
+
+nodes:
+  - name: alpine-lab
+    kind: docker
+    image: alpine:3
+    libc: musl
+  - name: ssh-lab
+    kind: ssh
+    host: lab.example
+    user: ebpf-oob
+    auth: publickey
+  - name: cloud-lab
+    kind: cloud
+    provider: example
+    instance: i-example
+    libc: musl

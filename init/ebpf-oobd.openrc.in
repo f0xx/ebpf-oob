@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+# Generated. Do not copy this file into /etc from the build. SPEC-001.
+description="ebpf-oob detection daemon"
+command="@PREFIX@/bin/ebpf-oobd"
+command_args="--config ${EBPF_OOB_CONFIG:-@SYSCONFDIR@/ebpf-oob/ebpf-oob.json}"
+command_background=true
+pidfile="/run/ebpf-oob/${RC_SVCNAME}.pid"
+output_log="/var/log/ebpf-oob.log"
+error_log="/var/log/ebpf-oob.log"
+supervisor=supervise-daemon

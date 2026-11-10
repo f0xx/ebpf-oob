@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+// Local control plane, schema tied to config schema 1.
+// SPEC-006 is the behavioral contract.
+//
+// Framing on every transport, including SOCK_SEQPACKET:
+//   uint32 big-endian payload length || protobuf Envelope
+// Payload length is 1..=1048576.
+//
+// Strings that mirror the core vocabulary must be the as_str() spellings:
+//   mode: audit, notify, suspend, enforce, strict
+//   severity: info, low, medium, high, critical
+//   action: none, suspend, kill, deny
+//   allow reason: below_ceiling, protected, whitelisted, rate_limited,
+//                 no_recommendation, below_threshold
+//   topics: alerts, actions, health, assessments
+//   roles: observer, operator, admin
+// Event kind numbers are SPEC-003 uint32 values, not a second enum.
+
+package oob.v1;
+
+message Envelope {
+  uint64 request_id = 1;
+  oneof body {
+    Hello hello = 10;
+    HelloAck hello_ack = 11;
+    Subscribe subscribe = 12;
+    Unsubscribe unsubscribe = 13;
+    Alert alert = 14;
+    ActionNotice action_notice = 15;
+    Resume resume = 16;
+    ResumeAck resume_ack = 17;
+    GetStatus get_status = 18;
+    Status status = 19;
+    ProtocolError error = 20;
+    Assessment assessment = 21;
+  }
+}
+
+message Hello {
+  string client_name = 1;
+  string token_hex = 2;
+  string role = 3;
+  repeated string topics = 4;
+}
+
+message HelloAck {
+  string granted_role = 1;
+  repeated string granted_topics = 2;
+  uint32 schema = 3;
+}
+
+message Subscribe {
+  repeated string topics = 1;
+}
+
+message Unsubscribe {
+  repeated string topics = 1;
+}
+
+message Alert {
+  string detector = 1;
+  uint32 reason_code = 2;
+  string severity = 3;
+  float confidence = 4;
+  string recommend = 5;
+  string control = 6;
+  string allow_reason = 7;
+  repeated uint64 event_ids = 8;
+  int32 pid = 9;
+  string comm = 10;
+  string exe = 11;
+  uint64 ts_ns = 12;
+}
+
+message ActionNotice {
+  int32 pid = 1;
+  string control = 2;
+  string allow_reason = 3;
+  uint32 reason_code = 4;
+  bool signaled = 5;
+}
+
+message Resume {
+  int32 pid = 1;
+}
+
+message ResumeAck {
+  int32 pid = 1;
+  bool continued = 2;
+  string detail = 3;
+}
+
+message GetStatus {}
+
+message Status {
+  string mode = 1;
+  uint32 schema = 2;
+  bool probe_armed = 3;
+  bool control_armed = 4;
+  uint64 events_accepted = 5;
+  uint64 events_dropped = 6;
+  string version = 7;
+}
+
+message ProtocolError {
+  uint32 code = 1;
+  string detail = 2;
+}
+
+// Analyst reply. Class strings match AssessmentClass::as_str().
+// memory_note and registers are omitted when the probe did not capture them.
+message Assessment {
+  string id = 1;
+  string class = 2;
+  string summary = 3;
+  string application = 4;
+  string syscall = 5;
+  string memory_note = 6;
+  repeated RegisterSnap registers = 7;
+  repeated uint64 event_ids = 8;
+  string recommend = 9;
+  float confidence = 10;
+  string other_label = 11;
+}
+
+message RegisterSnap {
+  string name = 1;
+  string hex = 2;
+}

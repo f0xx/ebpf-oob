@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "mode": "audit",
+  "probe": {
+    "enabled": false,
+    "backend": "linux-ebpf"
+  },
+  "protect": {
+    "pids": [1],
+    "exe_prefixes": [
+      "/sbin/init",
+      "/usr/lib/systemd/systemd",
+      "/lib/systemd/systemd",
+      "/usr/sbin/sshd",
+      "/usr/bin/sshd",
+      "/usr/bin/dbus-daemon",
+      "/usr/libexec/elogind",
+      "/usr/bin/elogind"
+    ]
+  },
+  "lists": {
+    "whitelist": [],
+    "blacklist": []
+  },
+  "sandbox": {
+    "default_profile": "none"
+  },
+  "detectors": {
+    "patterns": [
+      {
+        "id": "anon_exec_after_ptrace",
+        "sequence": ["ptrace", "memfd_create", "execve"],
+        "within_ms": 2000,
+        "correlate": "pid",
+        "severity": "high",
+        "recommend": "suspend"
+      }
+    ]
+  },
+  "filters": [],
+  "thresholds": {
+    "kill_min_confidence": 1.0,
+    "suspend_min_confidence": 0.95,
+    "allow_model_kill": false
+  },
+  "limits": {
+    "actions_per_minute": 30,
+    "actions_per_pid_per_minute": 5
+  },
+  "control": {
+    "socket": "",
+    "allowed_uids": [],
+    "tokens": []
+  },
+  "metrics": {
+    "enabled": true,
+    "listen": "127.0.0.1:9470"
+  },
+  "log": {
+    "syslog": true,
+    "min_severity": "medium"
+  },
+  "alerts": {
+    "min_severity": "high"
+  },
+  "peers": [],
+  "assessment": {
+    "enabled": false,
+    "adapter": "none"
+  },
+  "learning": {
+    "online": false,
+    "store_feedback": true
+  },
+  "rules": {
+    "directory": ""
+  },
+  "corpus": {
+    "path": ""
+  },
+  "lookup": {
+    "driver": "sqlite",
+    "target": "",
+    "key_path": ""
+  },
+  "series": {
+    "driver": "prometheus",
+    "target": ""
+  },
+  "email": {
+    "enabled": false,
+    "transport": "starttls",
+    "host": "",
+    "port": 587,
+    "from": "",
+    "to": [],
+    "credential_path": ""
+  },
+  "notifiers": []
+}

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "ptrace_memfd_exec",
+  "description": "Synthetic sequence used by the built-in pattern anon_exec_after_ptrace. Not a host capture.",
+  "events": [
+    {
+      "kind": "ptrace",
+      "pid": 4242,
+      "tid": 4242,
+      "ppid": 4000,
+      "uid": 1000,
+      "gid": 1000,
+      "comm": "sample"
+    },
+    {
+      "kind": "memfd_create",
+      "pid": 4242,
+      "tid": 4242,
+      "ppid": 4000,
+      "uid": 1000,
+      "gid": 1000,
+      "comm": "sample"
+    },
+    {
+      "kind": "execve",
+      "pid": 4242,
+      "tid": 4242,
+      "ppid": 4000,
+      "uid": 1000,
+      "gid": 1000,
+      "comm": "sample",
+      "exe": "/memfd:sample"
+    }
+  ]
+}

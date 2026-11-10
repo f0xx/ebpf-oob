@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ebpf-oob.local/config.v1.schema.json",
+  "title": "ebpf-oob config schema 1 (authoring schema)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema"],
+  "properties": {
+    "schema": { "const": 1 },
+    "mode": {
+      "enum": ["audit", "notify", "suspend", "enforce", "strict"],
+      "default": "audit"
+    },
+    "probe": { "$ref": "#/$defs/probe" },
+    "protect": { "$ref": "#/$defs/protect" },
+    "lists": { "$ref": "#/$defs/lists" },
+    "sandbox": { "$ref": "#/$defs/sandbox" },
+    "detectors": { "$ref": "#/$defs/detectors" },
+    "filters": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/filter" }
+    },
+    "thresholds": { "$ref": "#/$defs/thresholds" },
+    "limits": { "$ref": "#/$defs/limits" },
+    "control": { "$ref": "#/$defs/control" },
+    "metrics": { "$ref": "#/$defs/metrics" },
+    "log": { "$ref": "#/$defs/log" },
+    "alerts": { "$ref": "#/$defs/alerts" },
+    "peers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/peer" }
+    },
+    "assessment": { "$ref": "#/$defs/assessment" },
+    "learning": { "$ref": "#/$defs/learning" },
+    "rules": { "$ref": "#/$defs/rules" },
+    "corpus": { "$ref": "#/$defs/corpus" },
+    "lookup": { "$ref": "#/$defs/lookup" },
+    "series": { "$ref": "#/$defs/series" },
+    "email": { "$ref": "#/$defs/email" },
+    "notifiers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/notifier" }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "backend": { "enum": ["linux-ebpf", "replay", "linux-rust-lsm"] }
+      }
+    },
+    "protect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pids": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "exe_prefixes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exe_prefix": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "comment": { "type": "string" }
+      },
+      "anyOf": [
+        { "required": ["exe_prefix"] },
+        { "required": ["sha256"] }
+      ]
+    },
+    "lists": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "whitelist": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/identity" }
+        },
+        "blacklist": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/identity" }
+        }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_profile": { "enum": ["none", "observe", "confine"], "default": "none" },
+        "profiles": {
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sequence", "within_ms", "correlate", "severity", "recommend"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "sequence": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "enum": [
+              "execve", "open", "connect", "ptrace", "memfd_create", "mmap",
+              "mprotect", "setuid", "exit", "bpf", "module_load", "ld_preload",
+              "oom", "crash", "external", "xfrm", "lsm_denial"
+            ]
+          }
+        },
+        "within_ms": { "type": "integer", "minimum": 1, "maximum": 60000 },
+        "correlate": { "enum": ["pid", "pid_or_child"] },
+        "severity": { "enum": ["info", "low", "medium", "high", "critical"] },
+        "recommend": { "enum": ["none", "suspend", "kill", "deny"] }
+      }
+    },
+    "detectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "patterns": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pattern" }
+        }
+      }
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "path"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "path": { "type": "string", "minLength": 1 },
+        "require_signature": { "type": "boolean", "default": true },
+        "config": {}
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kill_min_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "suspend_min_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "allow_model_kill": { "type": "boolean", "default": false }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "actions_per_minute": { "type": "integer", "minimum": 0 },
+        "actions_per_pid_per_minute": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "role", "token_hex"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["observer", "operator", "admin"] },
+        "token_hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "socket": { "type": "string" },
+        "allowed_uids": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "tokens": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/token" }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "listen": { "type": "string", "default": "127.0.0.1:9470" }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "syslog": { "type": "boolean", "default": true },
+        "min_severity": {
+          "enum": ["info", "low", "medium", "high", "critical"],
+          "default": "medium"
+        }
+      }
+    },
+    "alerts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_severity": {
+          "enum": ["info", "low", "medium", "high", "critical"],
+          "default": "high"
+        }
+      }
+    },
+    "peer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "addr"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "addr": { "type": "string", "minLength": 1 },
+        "transport": { "enum": ["tcp", "udp", "ssh"], "default": "tcp" },
+        "pinned_pub": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "learning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "online": { "const": false },
+        "store_feedback": { "type": "boolean", "default": true }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "adapter": { "enum": ["none", "process", "https"], "default": "none" },
+        "endpoint": { "type": "string" }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "directory": { "type": "string" }
+      }
+    },
+    "corpus": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" }
+      }
+    },
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "enum": ["sqlite", "postgres", "timescaledb"],
+          "default": "sqlite"
+        },
+        "target": { "type": "string" },
+        "key_path": { "type": "string" }
+      }
+    },
+    "series": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "enum": ["prometheus", "prometheus_remote_write", "timescaledb", "nosql"],
+          "default": "prometheus"
+        },
+        "target": { "type": "string" }
+      }
+    },
+    "email": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "transport": { "enum": ["starttls", "tls"], "default": "starttls" },
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "from": { "type": "string" },
+        "to": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "credential_path": { "type": "string" }
+      }
+    },
+    "notifier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "path"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "path": { "type": "string", "minLength": 1 },
+        "require_signature": { "type": "boolean", "default": true },
+        "config": {}
+      }
+    }
+  }
+}

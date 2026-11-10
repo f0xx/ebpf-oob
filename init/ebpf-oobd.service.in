@@ -1,0 +1,12 @@
+[Unit]
+Description=ebpf-oob detection daemon
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=@PREFIX@/bin/ebpf-oobd --config @SYSCONFDIR@/ebpf-oob/ebpf-oob.json
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

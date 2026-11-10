@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "mode": "notify",
+  "probe": {
+    "enabled": false,
+    "backend": "replay"
+  },
+  "protect": {
+    "pids": [1],
+    "exe_prefixes": ["/usr/sbin/sshd"]
+  },
+  "lists": {
+    "whitelist": [],
+    "blacklist": []
+  },
+  "sandbox": {
+    "default_profile": "none"
+  },
+  "detectors": {
+    "patterns": [
+      {
+        "id": "trace_then_memfd",
+        "sequence": ["ptrace", "memfd_create"],
+        "within_ms": 2000,
+        "correlate": "pid",
+        "severity": "medium",
+        "recommend": "none"
+      },
+      {
+        "id": "anon_exec_after_ptrace",
+        "sequence": ["ptrace", "memfd_create", "execve"],
+        "within_ms": 2000,
+        "correlate": "pid",
+        "severity": "high",
+        "recommend": "suspend"
+      }
+    ]
+  },
+  "filters": [],
+  "thresholds": {
+    "kill_min_confidence": 1.0,
+    "suspend_min_confidence": 0.95,
+    "allow_model_kill": false
+  },
+  "limits": {
+    "actions_per_minute": 30,
+    "actions_per_pid_per_minute": 5
+  },
+  "control": {
+    "socket": "",
+    "allowed_uids": [],
+    "tokens": [
+      {
+        "name": "tray",
+        "role": "admin",
+        "token_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ]
+  },
+  "metrics": {
+    "enabled": true,
+    "listen": "127.0.0.1:9471"
+  },
+  "log": {
+    "syslog": true,
+    "min_severity": "medium"
+  },
+  "alerts": {
+    "min_severity": "medium"
+  },
+  "peers": [],
+  "assessment": {
+    "enabled": false,
+    "adapter": "none"
+  },
+  "learning": {
+    "online": false,
+    "store_feedback": true
+  },
+  "rules": {
+    "directory": ""
+  },
+  "corpus": {
+    "path": ""
+  },
+  "lookup": {
+    "driver": "sqlite",
+    "target": "",
+    "key_path": ""
+  },
+  "series": {
+    "driver": "prometheus",
+    "target": ""
+  },
+  "email": {
+    "enabled": false,
+    "transport": "starttls",
+    "host": "",
+    "port": 587,
+    "from": "",
+    "to": [],
+    "credential_path": ""
+  },
+  "notifiers": []
+}

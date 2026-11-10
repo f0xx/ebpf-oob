@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "example-anon-exec",
+  "report_kind": "advisory",
+  "source": "rule",
+  "class": "malware",
+  "summary": "Same-pid ptrace, memfd_create, then execve within the pattern window. Synthetic fixture, not a host capture.",
+  "impact": "A process can execute an anonymous file image after attaching to another task. No CVE id is assigned.",
+  "application": "sample",
+  "runtime": "unknown",
+  "node_id": "example",
+  "observed_at": "1970-01-01T00:00:00Z",
+  "evidence": [
+    { "kind": "ptrace", "pid": 4242, "comm": "sample" },
+    { "kind": "memfd_create", "pid": 4242, "comm": "sample" },
+    { "kind": "execve", "pid": 4242, "comm": "sample", "exe": "/memfd:sample" }
+  ],
+  "steps_to_reproduce": [
+    {
+      "action": "replay",
+      "detail": "Replay mocks/sequences/ptrace_memfd_exec.json through the pattern matcher in audit mode."
+    }
+  ],
+  "core_action": "allow below_ceiling",
+  "suggested_containment": "Keep mode audit until an operator reviews the advisory. Do not apply this sentence as a signal.",
+  "cve_id": null
+}

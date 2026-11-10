@@ -1,0 +1,26 @@
+[package]
+name = "ebpf-oobd"
+description = "ebpf-oob daemon. Replay pipeline, no BPF and no process signals."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ebpf-oobd"
+path = "src/main.rs"
+
+[dependencies]
+ebpf-oob-core = { path = "../../core" }
+ebpf-oob-proto = { path = "../../proto" }
+serde_json = "1"
+socket2 = { version = "0.5", features = ["all"] }
+
+[dev-dependencies]
+ebpf-oob-proto = { path = "../../proto" }
+serde_json = "1"
+socket2 = { version = "0.5", features = ["all"] }
+
+[lints]
+workspace = true
