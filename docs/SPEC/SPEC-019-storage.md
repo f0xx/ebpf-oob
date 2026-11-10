@@ -54,6 +54,10 @@ TOC record:
 
 The content slice is the compiled pattern. The matcher maps the file and uses the TOC. It does not scan the text rules on each event. A missing corpus in `audit` is rebuilt. A missing or bad corpus in `suspend`, `enforce`, or `strict` is exit 3.
 
+## Signed updates
+
+`updates.enabled` defaults to false. When it is true, `url` and `pubkey_hex` are required. The downloaded blob is `OOBUPD01`, a 64-byte ed25519 signature, then the payload. The payload replaces the corpus only after the signature verifies against `pubkey_hex`. A bad signature keeps the corpus already on disk. The publisher's secret key is not stored in this tree. Tests sign a blob locally. The default test run does not dial an update URL.
+
 ## Lookup database
 
 `lookup.driver` defaults to `sqlite`. `target` empty means `<state>/lookup.db`. `postgres` and `timescaledb` require `target` to be a URL. The URL's userinfo MUST NOT be in the config file. It comes from the key file or the environment.

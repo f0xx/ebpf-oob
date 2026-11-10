@@ -19,10 +19,12 @@ Crate tests stay beside the crates. `tests/` is not the place for Dockerfiles, m
 | Path | Purpose |
 | --- | --- |
 | `testing/nodes/example.yaml` | Inventory shape. No real hosts, keys, or tokens. |
-| `testing/docker/` | Alpine image build for the musl daemon, and a later compose file for a two-node lab. |
+| `testing/docker/` | `Dockerfile` runs workspace `cargo test` on glibc. It is not the musl proof image. |
 | `testing/kubernetes/` | A small cluster manifest set. It is not applied to a cluster by `cargo test`. |
 | `testing/ssh/` | How an SSH node is driven. Key authorization only. |
-| `testing/scripts/run.sh` | Entry point. Phase 0 exits 2 and does not connect anywhere. |
+| `testing/scripts/run.sh` | `local` replays on this machine. Any other argument exits 2. |
+| `testing/scripts/sync.sh` | Operator `rsync` or `scp`. Not called by `cargo test` or `run.sh`. |
+| `testing/scripts/sanitizers.sh` | Nightly address, thread, or leak sanitizer. |
 
 ## Nodes
 
@@ -36,6 +38,12 @@ The harness, once implemented:
 4. Tears down processes it started. It does not arm probes and it does not pass `--arm-control` unless the invocation names a lab node and the operator passed `--lab-arm`.
 
 `testing/scripts/run.sh local` replays `tests/fixtures/notify.json` on this machine and exits 0 when the notice file contains a warning and an alarm. Any other argument, including ssh, container, and cloud, prints that the remote harness is closed and exits 2. The script does not install packages and does not contact another node.
+
+`testing/scripts/sync.sh` copies the work tree or one binary. `push` and `pull` use `rsync -a` and exclude `target`, `build`, and `.git`. They do not pass `--delete`. `binary` uses `scp` for one path. The remote root defaults to this checkout's absolute path. The script does not use `sudo` and does not install packages. It is an operator tool. The remote harness stays closed.
+
+On another machine that already has the build tools, the primary source is the git remote `git://f0xx.org/ebpf-oob`. `sync.sh` is the secondary copy. A cross-compiled binary can be copied with `sync.sh binary` and run there in userspace mode (SPEC-007 and DR-007): `audit` or `notify`, probe disabled, no `--arm-probe`. The triples used for that are `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, and `armv7-unknown-linux-gnueabihf`. Installing a Rust target is an operator step. `cargo test` does not add targets.
+
+Project scripts keep the operator's SSH host-key checks. They do not pass `StrictHostKeyChecking=no`.
 
 ## Musl
 

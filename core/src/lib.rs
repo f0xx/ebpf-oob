@@ -7,13 +7,16 @@
 #![deny(missing_docs)]
 
 pub mod action;
+pub mod analyst;
 pub mod assessment;
 pub mod config;
 pub mod corpus;
+pub mod cve;
 pub mod event;
 pub mod finding;
 pub mod i18n;
 pub mod id;
+pub mod log;
 pub mod metrics;
 pub mod pattern;
 pub mod pipeline;
@@ -23,6 +26,7 @@ pub mod replay;
 pub mod report;
 pub mod rules;
 pub mod store;
+pub mod update;
 
 /// Config document major version this crate understands. See SPEC-008.
 pub const CONFIG_SCHEMA: u32 = 1;

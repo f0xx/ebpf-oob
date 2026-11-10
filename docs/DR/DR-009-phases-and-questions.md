@@ -10,7 +10,7 @@
 | Phase | Delivers | Does not deliver |
 | --- | --- | --- |
 | 0 | Docs, schema, protobuf, C ABI, vocabulary crate, inert binaries, `testing/` layout | Sockets, probes, signals, config loader, kernel module |
-| 1a | Config loader, pure policy gate, pattern matcher, text rules, binary corpus, encrypted SQLite lookup, replay probe, rule advisory file, control socket, `ebpf-oobctl`, metrics, JSON catalogs, the Python Plasma example tray, generated OpenRC and systemd units | BPF, signals, SMTP, notifier plugins, assessment dial-out. Modes other than `audit` and `notify` are rejected. `linux-rust-lsm` is rejected. `email.enabled` true is rejected. Units are generated and not installed |
+| 1a | Config loader, pure policy gate, pattern matcher, text rules, binary corpus, encrypted SQLite lookup, replay probe, rule advisory file, control socket, `ebpf-oobctl`, metrics, JSON catalogs, the Python Plasma example tray, generated OpenRC and systemd units, structured logger, optional HTTP analyst, signed corpus updates | BPF, signals, SMTP, notifier plugins. Modes other than `audit` and `notify` are rejected. `linux-rust-lsm` is rejected. `email.enabled` true is rejected. The analyst dials only when `assessment.enabled` is true. Units are generated and not installed |
 | 1b | Observe-only Linux eBPF ring buffer, namespace and cgroup stamps, LSM labels and host facts, behind `probe.enabled` and `--arm-probe`, on Linux 6.1+ | Signals, XFRM subscription, LSM policy writes, seccomp, kernel Rust |
 | 1c | Assessment API with adapter `none` and the report writer for replies. Email backend. Optional notifier plugins. Inference runtime is still an empty adapter slot | A linked model, signals |
 | 2 | `suspend` and `enforce`, `--arm-control`, `SIGSTOP` / `SIGKILL`, resume, rate limit | Pre-commit deny |
@@ -43,7 +43,7 @@ The operator accepted items 1–16 on 2026-11-10. Items 17–26 record later dec
 16. Blacklist and whitelist identities may carry a path prefix, a SHA-256, or both.
 17. Public-key SSH to the protected `sshd` is a safe pattern. Later syscalls in that session are still observed.
 18. Peer identity is an Ed25519 key generated on this host by an operator command. Peers pin the public key. There is no external CA.
-19. The pattern matcher is the detector through phase 1c. An inference runtime is a later adapter on the assessment port and is not linked before phase 5 names the crate.
+19. The pattern matcher is the deterministic detector. An HTTP analyst (Ollama or an OpenAI-compatible endpoint) may be configured. Its reply is a model finding and is still subject to the gate. No inference crate is linked into the daemon. The default adapter is `none`.
 20. Assessment replies and advisory files do not themselves signal a process.
 21. Userspace release targets include musl for `x86_64` and `aarch64`, proved in `testing/`, not by installing a musl target on the developer host.
 22. Advisories are human-readable files. They are not submitted to a CVE program. `cve_id` stays null until an operator sets one.

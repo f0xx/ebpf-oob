@@ -4,9 +4,14 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use std::time::Duration;
+
+use ebpf_oob_core::analyst;
 use ebpf_oob_core::config::Config;
+use ebpf_oob_core::corpus;
 use ebpf_oob_core::finding::Severity;
 use ebpf_oob_core::i18n;
+use ebpf_oob_core::log::{self, Settings};
 use ebpf_oob_core::metrics::{self, Labeled, Snapshot};
 use ebpf_oob_core::pipeline::{self, Outcome};
 use ebpf_oob_core::replay;
@@ -33,6 +38,12 @@ pub fn execute(request: &Request, out: &mut dyn Write, err: &mut dyn Write) -> R
         let _ = writeln!(err, "{} {error}", i18n::translate(catalog, "error.config"));
         3u8
     })?;
+    let settings = Settings::from_config(&config);
+    log::record(
+        &settings,
+        Severity::Info,
+        &format!("{} {}", i18n::translate(catalog, "log.runtime"), log::runtime_target()),
+    );
     if config.probe_enabled || request.arm_probe {
         let _ = writeln!(err, "{}", i18n::translate(catalog, "log.probe_not_armed"));
     }
@@ -62,14 +73,26 @@ pub fn execute(request: &Request, out: &mut dyn Write, err: &mut dyn Write) -> R
     };
     fs::create_dir_all(&rules_dir).ok();
     let mut patterns = config.patterns.clone();
+    if config.updates_enabled {
+        match fetch_corpus(&config) {
+            Ok(image) => match corpus::parse(&image) {
+                Ok(loaded) => patterns = loaded,
+                Err(error) => log::record(&settings, Severity::High, &error.message),
+            },
+            Err(error) => log::record(&settings, Severity::High, &error.message),
+        }
+    }
     patterns.extend(rules::load_dir(&rules_dir).map_err(|error| {
         let _ = writeln!(err, "{} {error}", i18n::translate(catalog, "error.config"));
         3u8
     })?);
-    let outcome = pipeline::run(&config, patterns, &events).map_err(|error| {
+    let mut outcome = pipeline::run(&config, patterns, &events).map_err(|error| {
         let _ = writeln!(err, "{} {error}", i18n::translate(catalog, "error.internal"));
         6u8
     })?;
+    if config.assessment_enabled {
+        ask_analyst(&config, &settings, &events, &mut outcome);
+    }
     let password = env_password();
     let key = store::load_key(
         Some(Path::new(&config.lookup_key_path)),
@@ -254,4 +277,67 @@ fn state_dir(request: &Request) -> PathBuf {
 
 fn env_password() -> Option<String> {
     std::env::var("EBPF_OOB_DB_PASSWORD").ok()
+}
+
+fn fetch_corpus(config: &Config) -> Result<Vec<u8>, ebpf_oob_core::update::UpdateError> {
+    let public = ebpf_oob_core::update::public_from_hex(&config.updates_pubkey_hex)?;
+    ebpf_oob_core::update::fetch(
+        &config.updates_url,
+        &public,
+        Duration::from_millis(config.assessment_timeout_ms),
+    )
+}
+
+fn ask_analyst(
+    config: &Config,
+    settings: &Settings,
+    events: &[ebpf_oob_core::event::Event],
+    outcome: &mut Outcome,
+) {
+    let api_key = if config.assessment_api_key_path.is_empty() {
+        None
+    } else {
+        fs::read_to_string(&config.assessment_api_key_path).ok().map(|text| text.trim().to_string())
+    };
+    for finding in outcome.findings.clone() {
+        let evidence = finding
+            .event_ids
+            .iter()
+            .filter_map(|id| events.iter().find(|event| event.id == *id))
+            .map(|event| format!("{} pid={} comm={}", event.kind.as_str(), event.pid, event.comm))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let request = analyst::Request {
+            adapter: config.assessment_adapter.clone(),
+            endpoint: config.assessment_endpoint.clone(),
+            model: config.assessment_model.clone(),
+            timeout: Duration::from_millis(config.assessment_timeout_ms),
+            api_key: api_key.clone(),
+            detector: finding.detector.clone(),
+            evidence,
+            event_ids: finding.event_ids.clone(),
+        };
+        match analyst::ask(&request) {
+            Ok(reply) => {
+                log::record(settings, Severity::Medium, &reply.summary);
+                if let Ok(model_finding) = analyst::finding_from_reply(&finding.detector, &reply, finding.event_ids.clone()) {
+                    outcome.findings.push(model_finding);
+                    outcome.decisions.push(ebpf_oob_core::policy::decide(
+                        &ebpf_oob_core::policy::GateInput {
+                            mode: config.mode,
+                            recommend: reply.recommend,
+                            confidence: reply.confidence,
+                            source: ebpf_oob_core::finding::FindingSource::Model,
+                            target_protected: false,
+                            target_whitelisted: false,
+                            rate_limited: false,
+                            kill_min_confidence: config.kill_min_confidence,
+                            suspend_min_confidence: config.suspend_min_confidence,
+                        },
+                    ));
+                }
+            }
+            Err(error) => log::record(settings, Severity::High, &error),
+        }
+    }
 }

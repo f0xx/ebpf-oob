@@ -52,6 +52,10 @@ Phase 1a implements this. Phase 0 only ships the files.
 | `metrics.enabled` | true |
 | `metrics.listen` | `127.0.0.1:9470` |
 | `log.syslog` | true |
+| `log.sink` | `stderr` |
+| `log.color` | `auto` |
+| `log.timestamps` | true |
+| `log.show_ids` | true |
 | `log.min_severity` | `medium` |
 | `alerts.min_severity` | `high` |
 | `learning.online` | false |
@@ -62,6 +66,9 @@ Phase 1a implements this. Phase 0 only ships the files.
 | `notifiers` | empty |
 | `assessment.enabled` | false |
 | `assessment.adapter` | `none` |
+| `assessment.model` | `ebpf-oob-classifier` |
+| `assessment.timeout_ms` | 5000 |
+| `updates.enabled` | false |
 | `peers` | empty, and the daemon does not dial them |
 
 `peers` non-empty in phase 1a: accept the file, log once that peer exchange is not built, do not connect.

@@ -32,6 +32,7 @@ const ROOT_KEYS: &[&str] = &[
     "learning",
     "rules",
     "corpus",
+    "updates",
     "lookup",
     "series",
     "email",
@@ -108,8 +109,16 @@ pub struct Config {
     pub metrics_enabled: bool,
     /// `127.0.0.1:port` or `[::1]:port`.
     pub metrics_listen: String,
-    /// Write operator lines to stderr.
+    /// Also send lines to syslog.
     pub log_syslog: bool,
+    /// `stderr`, `stdout`, or `syslog`.
+    pub log_sink: String,
+    /// `auto`, `always`, or `never`.
+    pub log_color: String,
+    /// Prefix each line with a UTC timestamp.
+    pub log_timestamps: bool,
+    /// Include process and thread ids.
+    pub log_show_ids: bool,
     /// Minimum severity for those lines.
     pub log_min_severity: Severity,
     /// Minimum severity for a client push.
@@ -128,6 +137,24 @@ pub struct Config {
     pub lookup_key_path: String,
     /// Peers were listed and must not be dialed.
     pub peers_configured: bool,
+    /// Dial the analyst after a pattern finding.
+    pub assessment_enabled: bool,
+    /// `none`, `ollama`, `openai`, or `https`.
+    pub assessment_adapter: String,
+    /// Base URL. Empty when the analyst is off.
+    pub assessment_endpoint: String,
+    /// Model name on that server.
+    pub assessment_model: String,
+    /// Dial timeout.
+    pub assessment_timeout_ms: u64,
+    /// Optional bearer-token file. The token is not stored in the config.
+    pub assessment_api_key_path: String,
+    /// Fetch a signed corpus before matching.
+    pub updates_enabled: bool,
+    /// Corpus URL. Empty disables the fetch even when enabled is set later.
+    pub updates_url: String,
+    /// 32-byte ed25519 public key, hex. Empty when updates are off.
+    pub updates_pubkey_hex: String,
     /// Original JSON, so a writer can keep unknown root keys.
     pub document: serde_json::Value,
 }
@@ -262,8 +289,21 @@ impl Config {
         }
 
         let log = object(root, "log")?;
-        only(log, &["syslog", "min_severity"])?;
+        only(
+            log,
+            &["syslog", "min_severity", "sink", "color", "timestamps", "show_ids"],
+        )?;
         let log_syslog = bool_or(log, "syslog", true)?;
+        let log_sink = string_or(log, "sink", "stderr")?;
+        if !matches!(log_sink.as_str(), "stderr" | "stdout" | "syslog") {
+            return Err(err("log.sink must be stderr, stdout, or syslog"));
+        }
+        let log_color = string_or(log, "color", "auto")?;
+        if !matches!(log_color.as_str(), "auto" | "always" | "never") {
+            return Err(err("log.color must be auto, always, or never"));
+        }
+        let log_timestamps = bool_or(log, "timestamps", true)?;
+        let log_show_ids = bool_or(log, "show_ids", true)?;
         let log_min_severity = severity_or(log, "min_severity", Severity::Medium)?;
 
         let alerts = object(root, "alerts")?;
@@ -277,11 +317,48 @@ impl Config {
         };
 
         let assessment = object(root, "assessment")?;
-        only(assessment, &["enabled", "adapter", "endpoint"])?;
-        let _assessment_enabled = bool_or(assessment, "enabled", false)?;
-        let adapter = string_or(assessment, "adapter", "none")?;
-        if adapter != "none" && adapter != "process" && adapter != "https" {
+        only(
+            assessment,
+            &[
+                "enabled",
+                "adapter",
+                "endpoint",
+                "model",
+                "timeout_ms",
+                "api_key_path",
+            ],
+        )?;
+        let assessment_enabled = bool_or(assessment, "enabled", false)?;
+        let assessment_adapter = string_or(assessment, "adapter", "none")?;
+        if !matches!(
+            assessment_adapter.as_str(),
+            "none" | "process" | "https" | "ollama" | "openai"
+        ) {
             return Err(err("unknown assessment adapter"));
+        }
+        if assessment_enabled && assessment_adapter == "process" {
+            return Err(err("process assessment adapter is not implemented"));
+        }
+        let assessment_endpoint = string_or(assessment, "endpoint", "")?;
+        let assessment_model = string_or(assessment, "model", "ebpf-oob-classifier")?;
+        let assessment_timeout_ms = u64_or(assessment, "timeout_ms", 5_000)?;
+        let assessment_api_key_path = string_or(assessment, "api_key_path", "")?;
+        if assessment_enabled && matches!(assessment_adapter.as_str(), "ollama" | "openai" | "https")
+            && assessment_endpoint.is_empty()
+        {
+            return Err(err("assessment.endpoint is required when the analyst is enabled"));
+        }
+
+        let updates = object(root, "updates")?;
+        only(updates, &["enabled", "url", "pubkey_hex"])?;
+        let updates_enabled = bool_or(updates, "enabled", false)?;
+        let updates_url = string_or(updates, "url", "")?;
+        let updates_pubkey_hex = string_or(updates, "pubkey_hex", "")?;
+        if !updates_pubkey_hex.is_empty() && !hex32(&updates_pubkey_hex) {
+            return Err(err("updates.pubkey_hex must be 64 lowercase hex characters"));
+        }
+        if updates_enabled && (updates_url.is_empty() || updates_pubkey_hex.is_empty()) {
+            return Err(err("updates.enabled requires url and pubkey_hex"));
         }
 
         let learning = object(root, "learning")?;
@@ -365,6 +442,10 @@ impl Config {
             metrics_enabled,
             metrics_listen,
             log_syslog,
+            log_sink,
+            log_color,
+            log_timestamps,
+            log_show_ids,
             log_min_severity,
             alert_min_severity,
             store_feedback,
@@ -374,6 +455,15 @@ impl Config {
             lookup_target,
             lookup_key_path,
             peers_configured,
+            assessment_enabled,
+            assessment_adapter,
+            assessment_endpoint,
+            assessment_model,
+            assessment_timeout_ms,
+            assessment_api_key_path,
+            updates_enabled,
+            updates_url,
+            updates_pubkey_hex,
             document,
         })
     }
@@ -592,6 +682,27 @@ fn f64_or(
         Some(serde_json::Value::Number(number)) => number.as_f64().ok_or_else(|| err(format!("{key} must be a number"))),
         Some(_) => Err(err(format!("{key} must be a number"))),
     }
+}
+
+fn u64_or(
+    source: Option<&serde_json::Map<String, serde_json::Value>>,
+    key: &str,
+    default: u64,
+) -> Result<u64, ConfigError> {
+    match source.and_then(|item| item.get(key)) {
+        None => Ok(default),
+        Some(serde_json::Value::Number(number)) => number
+            .as_u64()
+            .ok_or_else(|| err(format!("{key} must be a u64"))),
+        Some(_) => Err(err(format!("{key} must be a u64"))),
+    }
+}
+
+fn hex32(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
 fn u32_or(

@@ -21,6 +21,7 @@
   "error.config": "Configuration rejected.",
   "error.socket": "Control socket failed.",
   "error.internal": "Internal fault.",
+  "log.runtime": "Runtime target",
   "log.probe_not_armed": "Probe is not armed. No BPF program was loaded.",
   "log.peers_skipped": "Peers are configured and were not dialed.",
   "log.model_kill": "allow_model_kill is set. Model output can meet the kill floor.",

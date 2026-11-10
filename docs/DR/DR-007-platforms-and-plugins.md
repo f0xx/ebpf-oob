@@ -33,7 +33,9 @@ The probe thread, the pipeline, and the control acceptor are separate. Shared po
 
 ## Where it runs
 
-The same agent watches a standalone machine, a physical server, a virtual machine, and a cloud instance. The runtime class on each event says which of those the probe could see. Musl is a required userspace target so the daemon and `ebpf-oobctl` can run in Alpine images. The eBPF programs stay kernel-side. Release targets are `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, and `aarch64-unknown-linux-musl`. The developer `cargo test` on a glibc host does not have to install the musl target. `testing/` proves the musl build inside an Alpine node when that harness runs.
+The same agent watches a standalone machine, a physical server, a virtual machine, and a cloud instance. The runtime class on each event says which of those the probe could see. Musl is a required userspace target so the daemon and `ebpf-oobctl` can run in Alpine images. The eBPF programs stay kernel-side. Release targets are `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, and `armv7-unknown-linux-gnueabihf`. The developer `cargo test` on a glibc host does not have to install the other targets. `testing/` proves a musl or foreign-arch build when that harness runs.
+
+Userspace mode, for a machine whose kernel cannot load this project's eBPF programs, is `mode` `audit` or `notify`, `probe.enabled` false, and no `--arm-probe`. The replay pipeline, the gate, the logger, and the optional analyst still run. The daemon logs `arch` and `os` from the binary it is actually executing. That is the runtime check. It does not read a kernel version to decide whether to attach.
 
 ## Optional kernel Rust backend
 

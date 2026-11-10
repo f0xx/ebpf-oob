@@ -1,5 +1,7 @@
 # ebpf-oob documents
 
+Operator steps for building, updating, and contributing are in [basic-howto.md](basic-howto.md). The remaining work is in [ROADMAP.md](ROADMAP.md).
+
 Document-driven development for this repository:
 
 1. Change a design record (DR) when the requirement changes.

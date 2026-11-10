@@ -34,6 +34,7 @@
     "learning": { "$ref": "#/$defs/learning" },
     "rules": { "$ref": "#/$defs/rules" },
     "corpus": { "$ref": "#/$defs/corpus" },
+    "updates": { "$ref": "#/$defs/updates" },
     "lookup": { "$ref": "#/$defs/lookup" },
     "series": { "$ref": "#/$defs/series" },
     "email": { "$ref": "#/$defs/email" },
@@ -206,6 +207,10 @@
       "additionalProperties": false,
       "properties": {
         "syslog": { "type": "boolean", "default": true },
+        "sink": { "enum": ["stderr", "stdout", "syslog"], "default": "stderr" },
+        "color": { "enum": ["auto", "always", "never"], "default": "auto" },
+        "timestamps": { "type": "boolean", "default": true },
+        "show_ids": { "type": "boolean", "default": true },
         "min_severity": {
           "enum": ["info", "low", "medium", "high", "critical"],
           "default": "medium"
@@ -246,8 +251,11 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean", "default": false },
-        "adapter": { "enum": ["none", "process", "https"], "default": "none" },
-        "endpoint": { "type": "string" }
+        "adapter": { "enum": ["none", "process", "https", "ollama", "openai"], "default": "none" },
+        "endpoint": { "type": "string" },
+        "model": { "type": "string", "default": "ebpf-oob-classifier" },
+        "timeout_ms": { "type": "integer", "minimum": 1 },
+        "api_key_path": { "type": "string" }
       }
     },
     "rules": {
@@ -262,6 +270,15 @@
       "additionalProperties": false,
       "properties": {
         "path": { "type": "string" }
+      }
+    },
+    "updates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "url": { "type": "string" },
+        "pubkey_hex": { "type": "string" }
       }
     },
     "lookup": {

@@ -24,7 +24,7 @@ Also required, outside Cargo:
 - the C header compiles as C
 - the example config, the unknown-root fixture, the replay fixture, and the example advisory are valid JSON
 
-Not required in phase 0: a live kernel, a socket, a packet, a signal, a container, or a remote node. `testing/scripts/run.sh` exits 2.
+Not required in phase 0: a live kernel, a socket, a packet, a signal, a container, or a remote node. `testing/scripts/run.sh` with any argument other than `local` exits 2.
 
 ## Phase 1a
 
@@ -43,6 +43,11 @@ Add tests that:
 - accept a Hello on a temp seqpacket socket, reject a wrong token, and reject a non-hello first frame
 - from `tests/fixtures/notify.json`, emit `severity.warning` then `severity.alarm` and show both through the tray formatter
 - generate an OpenRC script and a systemd unit without installing either
+- format a log line with a timestamp, a severity, a pid, and a tid
+- parse an Ollama chat body and an OpenAI chat body, and complete one assessment against a loopback HTTP server
+- reject an enabled analyst that has no endpoint
+- reject a signed update whose payload was changed, and accept the same blob before the change
+- turn advisory evidence into a pattern only for a registered kind sequence
 
 ## Phase 1b
 

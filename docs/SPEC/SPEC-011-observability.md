@@ -15,9 +15,13 @@ Series names are the list in DR-008. Counters are monotonic for the process life
 
 `probe_blind`: if `events_dropped` increases by more than 1000 in 60 seconds, or the lag stays above 5 seconds for 60 seconds, log reason `7` once per window and set a gauge `ebpf_oob_probe_blind` to `1` until a full window is clean. When `series.driver` is not `prometheus`, the same samples are also written to that sink. Phase 1a implements the Prometheus exposition only.
 
+## Log line
+
+A line is: optional `HH:MM:SS.mmmZ`, severity in uppercase, optional `pid=` and `tid=`, then the message. `log.sink` is `stderr`, `stdout`, or `syslog`. `log.color` is `auto`, `always`, or `never`. `auto` colors a terminal and leaves syslog plain. `log.timestamps` and `log.show_ids` default to true. `log.syslog` true also copies the plain line to the local syslog socket. If that socket is absent, the configured sink is still used.
+
 ## Syslog
 
-Identity `ebpf-oobd`, facility `user`. When `log.syslog` is false, write the same lines to stderr.
+Identity `ebpf-oobd`, facility `user`. When `log.syslog` is false, write the same lines to the configured sink.
 
 Severity map:
 

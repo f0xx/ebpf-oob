@@ -7,7 +7,7 @@
 
 ## Role
 
-The pattern matcher is enough for the first implementation phases. An inference runtime is a later adapter on this same port. No runtime crate is selected, and none is linked, until the phase that implements the adapter names it.
+The pattern matcher is the deterministic detector. The HTTP analyst is optional and defaults to off. No inference library is linked into the daemon. The daemon speaks HTTP to an Ollama or OpenAI-compatible server that the operator names.
 
 The port is asynchronous. The pipeline publishes a suspicious record and continues. The core, the sandbox, and the target keep working while the adapter is thinking, while it is down, and when `assessment.adapter` is `none`.
 
@@ -50,11 +50,17 @@ If the adapter errors or times out, the suspicious record stays in the lookup da
 
 | `assessment.adapter` | Behavior |
 | --- | --- |
-| `none` | Spool the suspicious record. Do not dial. |
-| `process` | A local helper named in the phase that implements it. The helper is not a shell one-liner assembled from event strings. |
-| `https` | The operator-supplied `endpoint` only. TLS, and the server certificate or public key pinned in config when that phase adds the pin field. |
+| `none` | Do not dial. |
+| `ollama` | `POST {endpoint}/api/chat`. The model name is `assessment.model`. |
+| `openai` | `POST {endpoint}/v1/chat/completions`. A bearer token is read from `assessment.api_key_path` when that file is set. |
+| `https` | Same request shape as `openai`. |
+| `process` | Not implemented. `enabled: true` with this adapter is a config error. |
 
-`enabled: false` is the same as `none`, and it is the example default. Phase 1a accepts the object and does not dial.
+`enabled: false` does not dial, and it is the example default. `enabled: true` requires `endpoint`. A timeout or a body that is not the assessment JSON leaves the rule decision unchanged. The reply becomes a model finding and still passes through SPEC-004. Confidence stays at or below the model cap there.
+
+The classifier Modelfile is `models/ollama/classifier.Modelfile`. Its base model is `qwen2.5:14b-instruct-q4_K_M` because that instruct model follows a JSON schema. `models/ollama/reviewer.Modelfile` uses `deepseek-r1:7b` as an optional second opinion and still requires one JSON object at the end. Create them with `ollama create`. The daemon does not download weights.
+
+An advisory's `evidence` array becomes a pattern only when the kind sequence is already in the registry (`anon_exec_after_ptrace` or `trace_then_memfd`). Any other sequence, including an unknown CVE id, does not create a detector.
 
 ## Reports
 

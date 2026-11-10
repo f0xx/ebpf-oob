@@ -30,7 +30,8 @@ The contract is [docs/README.md](docs/README.md). The license is MIT.
 | `mocks/` | Synthetic replay sequences |
 | `docs/` | DRs and SPECs |
 | `tests/` | Host unit, smoke, and end-to-end tests |
-| `testing/` | Other-node harness. Phase 0 script exits 2 and contacts nothing |
+| `models/ollama/` | Modelfiles for `ollama create`. Weights are not in this tree |
+| `testing/` | Local replay, operator copy script, sanitizers, CI image. Remote harness stays closed |
 | `third-party/` | Submodule slot |
 
 ## Build
@@ -41,7 +42,9 @@ CMake with Ninja is the build. The Makefile calls it. Generated units stay in `b
 make test
 ```
 
-That builds the workspace, runs `cargo test`, runs `tests/`, and runs the local harness. A bare `ebpf-oobd` exits 2. Remote harness targets exit 2.
+That builds the workspace, runs `cargo test`, runs `tests/`, and runs the local harness. A bare `ebpf-oobd` exits 2. Remote harness targets exit 2. `make test-asan` and `make test-tsan` are optional nightly sanitizer runs and are not part of `make test`.
+
+How to build, update, and contribute: [docs/basic-howto.md](docs/basic-howto.md). What is left: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Current behavior
 
