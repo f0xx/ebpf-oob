@@ -51,6 +51,12 @@ docker build -f testing/docker/Dockerfile .
 
 `make test` does not start a container.
 
+## Kernel options
+
+A kprobe attach needs the options in [SPEC-010](SPEC/SPEC-010-linux-probes.md). The ones that change the running probe are `CONFIG_KPROBES`, `CONFIG_KPROBE_EVENTS`, `CONFIG_KPROBES_ON_FTRACE`, `CONFIG_FTRACE`, `CONFIG_BPF`, `CONFIG_BPF_SYSCALL`, `CONFIG_BPF_JIT`, `CONFIG_BPF_JIT_ALWAYS_ON`, and `CONFIG_BPF_EVENTS`. Without kprobes the daemon stays up and reads the same three syscalls from audit, which is the slow path. Installing `libbpf` does not add kprobes. Build that library for the oldest CPU in the fleet, not `-march=native`.
+
+`CONFIG_BPF_LSM` and `CONFIG_SECCOMP_FILTER` are listed in the same SPEC for a later fast path. This daemon does not attach them.
+
 ## Use on a machine that cannot load eBPF
 
 Userspace mode is the supported way to run the binaries when the kernel is too old for this project's probes, or when you are checking ABI on another architecture. Do not pass `--arm-probe`.

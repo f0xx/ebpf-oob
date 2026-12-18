@@ -3,6 +3,7 @@
 
 mod control;
 mod job;
+mod live;
 
 use std::env;
 use std::io::{self, Write};
@@ -22,6 +23,9 @@ struct Opts {
     replay: Option<PathBuf>,
     oneshot: bool,
     serve_once: bool,
+    serve: bool,
+    keygen: bool,
+    arm_control: bool,
     state_dir: Option<PathBuf>,
     notify_out: Option<PathBuf>,
     i18n: Option<PathBuf>,
@@ -49,6 +53,36 @@ fn run(args: impl IntoIterator<Item = String>, out: &mut dyn Write, err: &mut dy
     if opts.help {
         let _ = writeln!(out, "{}", i18n::translate(opts.i18n.as_deref(), "help.daemon"));
         return 0;
+    }
+    if opts.keygen {
+        let state = opts
+            .state_dir
+            .clone()
+            .unwrap_or_else(|| std::path::PathBuf::from("/var/lib/ebpf-oob"));
+        return match ebpf_oob_core::peer::generate(&state.join("identity.key")) {
+            Ok(hex) => {
+                let _ = writeln!(out, "{hex}");
+                0
+            }
+            Err(error) => {
+                let _ = writeln!(err, "ebpf-oobd: {error}");
+                3
+            }
+        };
+    }
+    if opts.serve {
+        let config_path = match opts.config.clone() {
+            Some(path) => path,
+            None => {
+                let _ = writeln!(err, "{}", i18n::translate(opts.i18n.as_deref(), "error.config"));
+                return 3;
+            }
+        };
+        let state = opts
+            .state_dir
+            .clone()
+            .unwrap_or_else(|| std::path::PathBuf::from("/var/lib/ebpf-oob"));
+        return live::run(&config_path, &state, opts.arm_probe, opts.arm_control, err);
     }
     if !opts.oneshot && !opts.serve_once {
         let _ = writeln!(err, "{}", i18n::translate(opts.i18n.as_deref(), "error.usage"));
@@ -95,6 +129,9 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Opts, String> {
         replay: None,
         oneshot: false,
         serve_once: false,
+        serve: false,
+        keygen: false,
+        arm_control: false,
         state_dir: None,
         notify_out: None,
         i18n: None,
@@ -107,15 +144,15 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Opts, String> {
             "--help" | "-h" => opts.help = true,
             "--oneshot" => opts.oneshot = true,
             "--serve-once" => opts.serve_once = true,
+            "--serve" => opts.serve = true,
+            "--keygen" => opts.keygen = true,
             "--arm-probe" => opts.arm_probe = true,
+            "--arm-control" => opts.arm_control = true,
             "--config" => opts.config = Some(need(&mut args, "--config")?),
             "--replay" => opts.replay = Some(need(&mut args, "--replay")?),
             "--state-dir" => opts.state_dir = Some(need(&mut args, "--state-dir")?),
             "--notify-out" => opts.notify_out = Some(need(&mut args, "--notify-out")?),
             "--i18n" => opts.i18n = Some(need(&mut args, "--i18n")?),
-            "--arm-control" => {
-                return Err(i18n::translate(opts.i18n.as_deref(), "error.unknown_argument"));
-            }
             other => {
                 let _ = other;
                 return Err(i18n::translate(opts.i18n.as_deref(), "error.unknown_argument"));

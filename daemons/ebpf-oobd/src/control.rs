@@ -64,7 +64,8 @@ pub fn serve_once(
     })?;
     client.set_read_timeout(Some(Duration::from_secs(30))).ok();
     let alerts = build_alerts(outcome, events);
-    if let Err(error) = session(&mut client, config, &alerts, events.len()) {
+    if let Err(error) = session(&mut client, config, &alerts, events.len(), false, false, &mut |_| false)
+    {
         let _ = writeln!(err, "{} {error}", i18n::translate(None, "error.socket"));
         let _ = fs::remove_file(&socket_path);
         return Err(5);
@@ -73,11 +74,14 @@ pub fn serve_once(
     Ok(())
 }
 
-fn session(
+pub(crate) fn session(
     client: &mut Socket,
     config: &Config,
     alerts: &[Alert],
     events_accepted: usize,
+    probe_armed: bool,
+    control_armed: bool,
+    resume_pid: &mut dyn FnMut(i32) -> bool,
 ) -> std::io::Result<()> {
     let mut authed = false;
     let mut role = String::new();
@@ -129,8 +133,8 @@ fn session(
                     envelope::Body::Status(Status {
                         mode: config.mode.as_str().to_string(),
                         schema: ebpf_oob_core::CONFIG_SCHEMA,
-                        probe_armed: false,
-                        control_armed: false,
+                        probe_armed,
+                        control_armed,
                         events_accepted: events_accepted as u64,
                         events_dropped: 0,
                         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -142,13 +146,18 @@ fn session(
                     send_error(client, request_id, "role cannot resume")?;
                     break;
                 }
+                let continued = resume_pid(resume.pid);
                 send(
                     client,
                     request_id,
                     envelope::Body::ResumeAck(ResumeAck {
                         pid: resume.pid,
-                        continued: false,
-                        detail: "phase 1a does not continue a process".to_string(),
+                        continued,
+                        detail: if continued {
+                            "continued".to_string()
+                        } else {
+                            "pid was not stopped by this daemon".to_string()
+                        },
                     }),
                 )?;
             }
@@ -262,7 +271,7 @@ fn recv(client: &mut Socket) -> std::io::Result<Envelope> {
     decode_frame(&buf[..size])
 }
 
-fn socket_path(config: &Config, state: &Path) -> Result<PathBuf, u8> {
+pub(crate) fn socket_path(config: &Config, state: &Path) -> Result<PathBuf, u8> {
     if !config.control_socket.is_empty() {
         return Ok(PathBuf::from(&config.control_socket));
     }

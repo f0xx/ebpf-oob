@@ -25,6 +25,6 @@
   "log.probe_not_armed": "Probe is not armed. No BPF program was loaded.",
   "log.peers_skipped": "Peers are configured and were not dialed.",
   "log.model_kill": "allow_model_kill is set. Model output can meet the kill floor.",
-  "help.daemon": "ebpf-oobd local replay daemon.\n\n  --version\n  --help\n  --config PATH\n  --replay PATH\n  --oneshot\n  --serve-once\n  --state-dir PATH\n  --notify-out PATH\n  --i18n DIR\n  --arm-probe\n\n--arm-probe is accepted and does not load a BPF program in this phase.\n--arm-control is rejected until process control is implemented.",
+  "help.daemon": "ebpf-oobd\n\n  --version\n  --help\n  --config PATH\n  --replay PATH\n  --oneshot\n  --serve-once\n  --serve\n  --keygen\n  --state-dir PATH\n  --notify-out PATH\n  --i18n DIR\n  --arm-probe\n  --arm-control\n\n--serve stays up until SIGTERM. --arm-probe attaches the observe tracepoints when the probe is enabled. --arm-control allows SIGSTOP and SIGKILL after the policy gate. --keygen writes identity.key and prints the public key.",
   "help.client": "ebpf-oobctl control client.\n\n  --version\n  --help\n  --socket PATH --token-hex HEX status\n  --socket PATH --token-hex HEX watch\n  --socket PATH --token-hex HEX resume PID"
 }

@@ -47,7 +47,7 @@ pub fn execute(request: &Request, out: &mut dyn Write, err: &mut dyn Write) -> R
     if config.probe_enabled || request.arm_probe {
         let _ = writeln!(err, "{}", i18n::translate(catalog, "log.probe_not_armed"));
     }
-    if config.peers_configured {
+    if !config.peers.is_empty() {
         let _ = writeln!(err, "{}", i18n::translate(catalog, "log.peers_skipped"));
     }
     if config.allow_model_kill {

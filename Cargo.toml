@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "proto", "daemons/ebpf-oobd", "clients/cli"]
+members = ["core", "proto", "os/linux", "daemons/ebpf-oobd", "clients/cli"]
 
 [workspace.package]
 version = "0.0.1"

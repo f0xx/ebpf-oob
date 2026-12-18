@@ -1,0 +1,6 @@
+steps:
+  - label: ":rust: workspace tests"
+    plugins:
+      - docker#v5.10.0:
+          image: rust:1.85-bookworm
+    command: cargo test --workspace -- --test-threads=8

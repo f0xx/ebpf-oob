@@ -86,7 +86,9 @@ fn loader_rejects_phase_gates() {
     let example = fs::read(root().join("configs/ebpf-oob.example.json")).unwrap();
     let mut value: serde_json::Value = serde_json::from_slice(&example).unwrap();
     value["mode"] = serde_json::json!("enforce");
-    assert!(Config::load_slice(serde_json::to_vec(&value).unwrap().as_slice()).is_err());
+    assert!(Config::load_slice(serde_json::to_vec(&value).unwrap().as_slice()).is_ok());
+    value["mode"] = serde_json::json!("strict");
+    assert!(Config::load_slice(serde_json::to_vec(&value).unwrap().as_slice()).is_ok());
     value["mode"] = serde_json::json!("audit");
     value["probe"]["backend"] = serde_json::json!("linux-rust-lsm");
     assert!(Config::load_slice(serde_json::to_vec(&value).unwrap().as_slice()).is_err());

@@ -33,6 +33,7 @@ const ROOT_KEYS: &[&str] = &[
     "rules",
     "corpus",
     "updates",
+    "exchange",
     "lookup",
     "series",
     "email",
@@ -72,12 +73,25 @@ pub struct ExePrefix {
     pub exe_prefix: String,
 }
 
-/// Validated phase-1a configuration.
+/// One pinned peer. SPEC-013.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Peer {
+    /// Stable id.
+    pub id: String,
+    /// `host:port`.
+    pub addr: String,
+    /// `tcp`.
+    pub transport: String,
+    /// Ed25519 public key, 64 lowercase hex characters.
+    pub pinned_pub: String,
+}
+
+/// Validated configuration.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
     /// Always 1 when this struct exists.
     pub schema: u32,
-    /// Posture. Phase 1a is `audit` or `notify`.
+    /// Posture. `audit` and `notify` do not signal. `suspend`, `enforce`, and `strict` can.
     pub mode: Mode,
     /// Probe requested. Still requires `--arm-probe` and a later phase to attach.
     pub probe_enabled: bool,
@@ -135,8 +149,24 @@ pub struct Config {
     pub lookup_target: String,
     /// Raw key file. Empty means the state-directory key.
     pub lookup_key_path: String,
-    /// Peers were listed and must not be dialed.
-    pub peers_configured: bool,
+    /// Pinned peers. Empty means no exchange.
+    pub peers: Vec<Peer>,
+    /// TCP listen address for peer exchange. Empty when there are no peers.
+    pub exchange_listen: String,
+    /// Send mail for findings at or above the alert severity.
+    pub email_enabled: bool,
+    /// `starttls` or `tls`.
+    pub email_transport: String,
+    /// SMTP host. Empty when mail is off.
+    pub email_host: String,
+    /// SMTP port.
+    pub email_port: u16,
+    /// From mailbox.
+    pub email_from: String,
+    /// Recipients.
+    pub email_to: Vec<String>,
+    /// Username and password file, mode `0600`.
+    pub email_credential_path: String,
     /// Dial the analyst after a pattern finding.
     pub assessment_enabled: bool,
     /// `none`, `ollama`, `openai`, or `https`.
@@ -201,10 +231,6 @@ impl Config {
             }
             Some(_) => return Err(err("mode must be a string")),
         };
-        if !matches!(mode, Mode::Audit | Mode::Notify) {
-            return Err(err("phase 1a accepts only audit and notify"));
-        }
-
         let probe = object(root, "probe")?;
         only(probe, &["enabled", "backend"])?;
         let probe_enabled = bool_or(probe, "enabled", false)?;
@@ -310,11 +336,13 @@ impl Config {
         only(alerts, &["min_severity"])?;
         let alert_min_severity = severity_or(alerts, "min_severity", Severity::High)?;
 
-        let peers = root.get("peers").cloned().unwrap_or(serde_json::Value::Array(Vec::new()));
-        let peers_configured = match &peers {
-            serde_json::Value::Array(items) => !items.is_empty(),
-            _ => return Err(err("peers must be an array")),
-        };
+        let peers = peers_of(root.get("peers").unwrap_or(&serde_json::Value::Array(Vec::new())))?;
+        let exchange = object(root, "exchange")?;
+        only(exchange, &["listen"])?;
+        let exchange_listen = string_or(exchange, "listen", "")?;
+        if !peers.is_empty() && exchange_listen.is_empty() {
+            return Err(err("exchange.listen is required when peers are set"));
+        }
 
         let assessment = object(root, "assessment")?;
         only(
@@ -404,12 +432,33 @@ impl Config {
                 "credential_path",
             ],
         )?;
-        if bool_or(email, "enabled", false)? {
-            return Err(err("email is not implemented"));
-        }
-        let transport = string_or(email, "transport", "starttls")?;
-        if transport != "starttls" && transport != "tls" {
+        let email_enabled = bool_or(email, "enabled", false)?;
+        let email_transport = string_or(email, "transport", "starttls")?;
+        if email_transport != "starttls" && email_transport != "tls" {
             return Err(err("email transport must be starttls or tls"));
+        }
+        let email_host = string_or(email, "host", "")?;
+        let email_port = u16::try_from(u64_or(
+            email,
+            "port",
+            if email_transport == "tls" { 465 } else { 587 },
+        )?)
+        .map_err(|_| err("email port is out of range"))?;
+        let email_from = string_or(email, "from", "")?;
+        let email_to = string_list(email, "to")?;
+        let email_credential_path = string_or(email, "credential_path", "")?;
+        if email_enabled
+            && (email_host.is_empty()
+                || email_from.is_empty()
+                || email_to.is_empty()
+                || email_credential_path.is_empty())
+        {
+            return Err(err(
+                "email.enabled requires host, from, to, and credential_path",
+            ));
+        }
+        if email_enabled {
+            credential_mode(&email_credential_path)?;
         }
 
         let notifiers = root
@@ -454,7 +503,15 @@ impl Config {
             lookup_driver,
             lookup_target,
             lookup_key_path,
-            peers_configured,
+            peers,
+            exchange_listen,
+            email_enabled,
+            email_transport,
+            email_host,
+            email_port,
+            email_from,
+            email_to,
+            email_credential_path,
             assessment_enabled,
             assessment_adapter,
             assessment_endpoint,
@@ -748,6 +805,56 @@ fn i32_list(
         out.push(number);
     }
     Ok(out)
+}
+
+fn peers_of(value: &serde_json::Value) -> Result<Vec<Peer>, ConfigError> {
+    let items = value.as_array().ok_or_else(|| err("peers must be an array"))?;
+    let mut peers = Vec::new();
+    for item in items {
+        let object = item.as_object().ok_or_else(|| err("peer must be an object"))?;
+        only(Some(object), &["id", "addr", "transport", "pinned_pub"])?;
+        let id = object
+            .get("id")
+            .and_then(|item| item.as_str())
+            .ok_or_else(|| err("peer id is required"))?;
+        if !crate::id::is_stable_id(id) {
+            return Err(err("peer id is not a stable id"));
+        }
+        let addr = object
+            .get("addr")
+            .and_then(|item| item.as_str())
+            .filter(|text| !text.is_empty())
+            .ok_or_else(|| err("peer addr is required"))?;
+        let transport = object.get("transport").and_then(|item| item.as_str()).unwrap_or("tcp");
+        if transport != "tcp" {
+            return Err(err("peer transport must be tcp"));
+        }
+        let pinned = object.get("pinned_pub").and_then(|item| item.as_str()).unwrap_or("");
+        if !hex32(pinned) {
+            return Err(err("peer pinned_pub must be 64 lowercase hex characters"));
+        }
+        peers.push(Peer {
+            id: id.to_string(),
+            addr: addr.to_string(),
+            transport: transport.to_string(),
+            pinned_pub: pinned.to_string(),
+        });
+    }
+    Ok(peers)
+}
+
+fn credential_mode(path: &str) -> Result<(), ConfigError> {
+    let meta = fs::metadata(path).map_err(|_| err("email credential file is missing"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = meta.permissions().mode();
+        if mode & 0o022 != 0 || mode & 0o004 != 0 {
+            return Err(err("email credential file must not be group-writable or world-readable"));
+        }
+    }
+    let _ = meta;
+    Ok(())
 }
 
 fn string_list(

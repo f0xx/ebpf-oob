@@ -38,6 +38,7 @@
     "lookup": { "$ref": "#/$defs/lookup" },
     "series": { "$ref": "#/$defs/series" },
     "email": { "$ref": "#/$defs/email" },
+    "exchange": { "$ref": "#/$defs/exchange" },
     "notifiers": {
       "type": "array",
       "items": { "$ref": "#/$defs/notifier" }
@@ -302,6 +303,13 @@
           "default": "prometheus"
         },
         "target": { "type": "string" }
+      }
+    },
+    "exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "listen": { "type": "string" }
       }
     },
     "email": {

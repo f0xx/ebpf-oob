@@ -1,0 +1,50 @@
+# Cross toolchain for boards the workspace Rust daemon cannot run on.
+#
+# The Moxa-class glibc is 2.24. A Rust runtime newer than 1.54 links a newer
+# libc ABI and does not start there. This image stays on rust:1.54 for that
+# reason. It builds os/legacy/oob-watch.c. It does not build the 1.85 workspace.
+#
+#   docker build -f testing/docker/Dockerfile.cross -t ebpf-oob-cross .
+#   docker run --rm -v "$PWD":/src -w /src ebpf-oob-cross \
+#     arm-linux-gnueabihf-gcc -O2 -Wall -Wextra -o oob-watch os/legacy/oob-watch.c
+
+FROM rust:1.54.0
+
+RUN sed -i 's/security.debian.org/archive.debian.org/g' /etc/apt/sources.list \
+ && sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list \
+ && sed -i '/buster-updates/d' /etc/apt/sources.list \
+ && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99no-check-valid
+
+ENV M_CROSS_REPO_ARMv7=armhf
+ENV M_CROSS_COMPILE_ARMv7=arm-linux-gnueabihf
+ENV M_CROSS_PACKAGES_ARMv7=crossbuild-essential-armhf
+
+ENV M_CROSS_REPO_AARCH64=arm64
+ENV M_CROSS_COMPILE_AARCH64=aarch64-linux-gnu
+ENV M_CROSS_PACKAGES_AARCH64=crossbuild-essential-arm64
+
+ENV M_CROSS_REPO_MIPS=mipsel
+ENV M_CROSS_COMPILE_MIPS=mipsel-linux-gnu
+ENV M_CROSS_PACKAGES_MIPS=crossbuild-essential-mipsel
+
+ENV M_CROSS_REPO_MIPS64=mips64el
+ENV M_CROSS_COMPILE_MIPS64=mips64el-linux-gnuabi64
+ENV M_CROSS_PACKAGES_MIPS64=gcc-mips64el-linux-gnuabi64
+
+ENV M_CROSS_PLATFORMS="ARMv7 AARCH64 MIPS MIPS64"
+
+RUN set -eu; \
+    for march in $M_CROSS_PLATFORMS; do \
+      eval foreign=\$M_CROSS_REPO_$march; \
+      dpkg --add-architecture "$foreign"; \
+    done; \
+    apt-get update; \
+    pkgs=""; \
+    for march in $M_CROSS_PLATFORMS; do \
+      eval pkg=\$M_CROSS_PACKAGES_$march; \
+      pkgs="$pkgs $pkg"; \
+    done; \
+    apt-get install -y --no-install-recommends $pkgs musl-tools; \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src

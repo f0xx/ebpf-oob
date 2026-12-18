@@ -1,6 +1,6 @@
 [package]
 name = "ebpf-oobd"
-description = "ebpf-oob daemon. Replay pipeline, no BPF and no process signals."
+description = "ebpf-oob daemon. Replay, observe probe, and gated signals."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -13,8 +13,10 @@ path = "src/main.rs"
 
 [dependencies]
 ebpf-oob-core = { path = "../../core" }
+ebpf-oob-linux = { path = "../../os/linux" }
 ebpf-oob-proto = { path = "../../proto" }
 serde_json = "1"
+signal-hook = "0.3"
 socket2 = { version = "0.5", features = ["all"] }
 
 [dev-dependencies]

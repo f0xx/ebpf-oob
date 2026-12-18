@@ -186,7 +186,7 @@ fn write_syslog(severity: Severity, line: &str) -> bool {
 
 fn syslog_severity(severity: Severity) -> u8 {
     match severity {
-        Severity::Info => 7,
+        Severity::Info => 6,
         Severity::Low => 6,
         Severity::Medium => 5,
         Severity::High => 4,

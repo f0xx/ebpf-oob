@@ -22,8 +22,10 @@
 | `--state-dir PATH` | Override the state directory for this run. |
 | `--notify-out PATH` | Write the notice JSON the tray reads. |
 | `--i18n DIR` | Catalog directory. SPEC-021. |
-| `--arm-probe` | Accepted. Phase 1a does not load a BPF program. |
-| `--arm-control` | Rejected. Exit 2. |
+| `--serve` | Stay up until SIGINT or SIGTERM. Does not require `--replay`. |
+| `--keygen` | Write `identity.key` in the state directory and print the public key. Refuses to replace an existing key. |
+| `--arm-probe` | With `probe.enabled` and backend `linux-ebpf`, attach the observe tracepoints. Failure exits 4. |
+| `--arm-control` | Allow `SIGSTOP` and `SIGKILL` when the gate returns them. Pid 1, the daemon, and the protect list are never signaled. |
 
 `--oneshot` and `--serve-once` both require `--config` and `--replay`. The process does not stay running after the replay, and it does not signal.
 

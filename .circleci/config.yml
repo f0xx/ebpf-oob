@@ -1,0 +1,14 @@
+version: 2.1
+jobs:
+  test:
+    docker:
+      - image: rust:1.85-bookworm
+    steps:
+      - checkout
+      - run:
+          name: workspace tests
+          command: cargo test --workspace -- --test-threads=8
+workflows:
+  build:
+    jobs:
+      - test

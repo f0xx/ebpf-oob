@@ -1,0 +1,11 @@
+/target
+**/*.rs.bk
+/tmp/
+*.so
+*.o
+*.a
+.idea/
+.vscode/
+*.swp
+**/__pycache__/
+build/

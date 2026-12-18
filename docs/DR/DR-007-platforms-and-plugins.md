@@ -7,7 +7,7 @@
 
 ## OS
 
-Linux is the enforcement platform. The probe requires Linux 6.1 or newer. Kernels before 6.1, including 5.15, are unsupported. With `--arm-probe` on an older kernel the daemon exits 4. Without that flag it does not probe and does not exit 4.
+Linux is the enforcement platform. The probe requires Linux 6.1 or newer. Kernels before 6.1, including 5.15, are unsupported. With `--arm-probe` on an older kernel the daemon exits 4. Without that flag it does not probe and does not exit 4. The options a rebuilt kernel needs for the kprobe path, and the ones that only matter for a later fast path, are listed in SPEC-010.
 
 The core talks to a probe trait. A non-Linux build MUST compile the library and MUST refuse `--arm-probe` rather than pretending a probe exists. macOS, Windows, and BSD adapters are extension points with no schedule.
 

@@ -26,22 +26,20 @@ Phase 1a is the local pipeline: config, policy gate, pattern matcher, replay, en
 | Check a binary on an older or non-x86 machine | userspace mode in [basic-howto.md](basic-howto.md). No `--arm-probe` |
 | Memory or data-race check | `make test-asan` or `make test-tsan` when nightly is installed |
 
-## Not done
+## Still off, on purpose
 
-These are the next improvements. Do not start a later row before its phase exit in [DR-009](DR/DR-009-phases-and-questions.md).
+These stay off because turning them on can halt a host or lock out SSH. The code rejects them at load or does not attach them.
 
-1. **Resident daemon.** `--oneshot` and `--serve-once` return. A process that stays up until SIGTERM, with the control socket still open, is still to be built.
-2. **Live probe (phase 1b).** The eBPF observe program, attach, and unload. Default `cargo test` must keep skipping it. Floor remains Linux 6.1. `--arm-probe` must stay a no-op until that SPEC is implemented.
-3. **Analyst worker.** The HTTP call runs inside the oneshot job, after the rule match, and it does not sit on a syscall return. A separate queue, with a recorded timeout that cannot change the rule decision, is the phase 1c shape. The `process` adapter is still rejected.
-4. **Enforcement (phase 2).** Signals, suspend, and resume of a process the test itself spawned. No signal to pid 1. `--arm-control` stays rejected until that work.
-5. **Email (SPEC-020).** `email.enabled: true` is still a load error. Send only when the operator configured a real transport.
-6. **Page-level SQLCipher.** Columns are encrypted. A SQLCipher build is not in the tree.
-7. **Foreign targets on the developer host.** `armv7-unknown-linux-gnueabihf` and the musl targets are specified. They are not installed by `make test`. The Alpine musl image is not the committed Dockerfile; that file is the glibc CI test.
-8. **Remote harness.** `run.sh` exits 2 for anything except `local`. Inventory files with real hosts stay outside the tree. `sync.sh` is copy only.
-9. **Tray resume.** The example tray shows status. Resume of a confined process stays with phase 2.
-10. **Richer CVE mapping.** Only the two registered sequences become patterns. New sequences need a DR, a SPEC-003 reason code, a fixture, and no exploit text.
-11. **Update publisher.** Verification and fetch exist. A signed publisher pipeline, key ceremony, and CDN layout are operator work and are not in this repository.
-12. **Kernel Rust backend.** Optional, off, and rejected at config load (`linux-rust-lsm`).
+1. **BPF LSM deny and seccomp on processes the daemon did not spawn.** The lab kernels expose `capability` as the active LSM and were built without `CONFIG_FTRACE_SYSCALLS`. Observe kprobes and post-hoc signals are the live path.
+2. **`linux-rust-lsm` and `sandbox.default_profile: confine`.** Loading an out-of-tree kernel module, or a landlock profile, is still a config error.
+3. **Notifier `.so` plugins.** An empty `notifiers` list is the working configuration. A non-empty list is still rejected.
+4. **Page-level SQLCipher.** Rows are encrypted with AES-256-GCM. A SQLCipher library is not linked.
+5. **The `process` assessment adapter.** Ollama and OpenAI-compatible HTTP are the live adapters.
+6. **UDP and SSH peer transports.** TCP with pinned Ed25519 keys is the live exchange.
+
+## Now in the tree
+
+`--serve` stays up until SIGTERM. `--arm-probe` attaches the observe kprobes, or the audit syscall channel when the kernel has no kprobes. `--arm-control` may `SIGSTOP` or `SIGKILL` after the gate, and never signals pid 1. `ebpf-oobctl resume` sends `SIGCONT` for a pid this daemon stopped. Peers exchange an encrypted payload. After a pattern finding, an enabled analyst is asked on another thread and its summary is logged; that reply does not signal. Email sends when `email.enabled` is true and the credential file is mode `0600`. The example config stays audit, probe off, analyst off.
 
 ## How to improve the project
 

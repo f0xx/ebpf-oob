@@ -27,7 +27,7 @@ Severity map:
 
 | Finding | Syslog |
 | --- | --- |
-| `info` | debug |
+| `info` | info |
 | `low` | info |
 | `medium` | notice |
 | `high` | warning |
